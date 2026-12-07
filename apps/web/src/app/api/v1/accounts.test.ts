@@ -14,11 +14,14 @@ import { GET as listAccounts } from './accounts/route';
 import { GET as getMe } from './me/route';
 import {
   ACCOUNT_404,
+  ATTACK_GAIN,
   RANDOM_ID,
   expectCors,
   expectShape,
+  fixture,
   freshLimits,
   idParams,
+  ingest,
   makeKey,
   seedWorld,
   setAudience,
@@ -225,7 +228,33 @@ describe('GET /api/v1/accounts/{id}', () => {
     expect(data.location).toEqual({ shared: false, updated_at: null });
     expect(data.equipment).toEqual({ shared: false, updated_at: null });
     expect(data.inventory).toEqual({ shared: false, updated_at: null });
+    expect(data.bank).toEqual({ shared: false, updated_at: null });
     expect(data.skills).toMatchObject({ shared: true });
+  });
+
+  it('has the bank value under `inventory` once the plugin sent it (D-146)', async () => {
+    const body = fixture('snapshot-bank', { hash: world.main.hash, name: world.main.name });
+    // Keep the XP seedWorld reached: a payload whose XP went down isn't applied (D-24).
+    const attack = body.player?.stats?.skills.Attack;
+    if (attack) attack.xp += 2 * ATTACK_GAIN;
+    const readAt = Date.now() - 60_000;
+    (body.player as Record<string, unknown>).bank = { value: 123_456_789, readAt };
+    await ingest(world.device.token, body);
+    const { data } = expectShape(
+      AccountResponse,
+      await (await account(ownerKey, world.main.id)).json(),
+    );
+    expect(data.bank).toEqual({
+      shared: true,
+      updated_at: new Date(readAt).toISOString(),
+      value: 123_456_789,
+      read_at: new Date(readAt).toISOString(),
+    });
+    const member = expectShape(
+      AccountResponse,
+      await (await account(memberKey, world.main.id)).json(),
+    );
+    expect(member.data).not.toHaveProperty('bank');
   });
 
   it('omits the sections of categories the key or the viewer lacks', async () => {

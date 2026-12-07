@@ -12,6 +12,7 @@ export {
   wirePresence,
   wireSection,
   wireSkills,
+  wireBank,
   wireSlayer,
   wireStatus,
   wireVitals,

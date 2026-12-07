@@ -11,6 +11,7 @@ import type {
   ApiLocation,
   ApiPresence,
   ApiSkills,
+  ApiBank,
   ApiSlayer,
   ApiStatus,
   ApiVitals,
@@ -71,6 +72,11 @@ export function wirePresence(p: ApiPresence) {
 
 export function wireVitals(v: ApiVitals) {
   return { hp: v.hp, prayer: v.prayer, spellbook: v.spellbook, active_prayers: v.activePrayers };
+}
+
+/** The bank section (D-146): its GE value and when the plugin read it. */
+export function wireBank(b: ApiBank) {
+  return { value: b.value, read_at: b.readAt };
 }
 
 /** The slayer section (D-141): `task` null between tasks, a streak null when the plugin didn't send it. */

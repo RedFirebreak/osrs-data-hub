@@ -98,6 +98,8 @@ export class LiveHub {
   private readonly now: () => Date;
   /** Notifications are handled one at a time, in arrival order (see `serial`). */
   private tail: Promise<void> = Promise.resolve();
+  /** Called on every events notification and every reconnect: the API key streams (D-145). */
+  private readonly wakers = new Set<() => void>();
 
   constructor(deps: LiveHubDeps) {
     this.db = deps.db;
@@ -142,7 +144,34 @@ export class LiveHub {
    * dropped (clients recover by replay).
    */
   onEvents(n: EventsNotification): Promise<void> {
+    this.wake();
     return this.serial('events', () => this.handleEvents(n));
+  }
+
+  /**
+   * Calls `fn` whenever new events were committed (any account) and after the LISTEN connection came
+   * back. For GET /api/v1/events/stream (D-145), whose streams read for themselves what their key
+   * may see: no row is loaded here. Returns the function that stops it (idempotent).
+   */
+  addWaker(fn: () => void): () => void {
+    const entry = (): void => fn();
+    this.wakers.add(entry);
+    return () => void this.wakers.delete(entry);
+  }
+
+  /** Waker streams open right now. */
+  wakerCount(): number {
+    return this.wakers.size;
+  }
+
+  private wake(): void {
+    for (const fn of [...this.wakers]) {
+      try {
+        fn();
+      } catch (err) {
+        this.logger.warn({ err }, 'live: a waker threw');
+      }
+    }
   }
 
   /**
@@ -173,6 +202,7 @@ export class LiveHub {
    * down, so every stream gets 'resync' {} (the client refetches and replays).
    */
   onReconnect(): void {
+    this.wake();
     const chunk = formatSse({ event: 'resync', data: {} });
     for (const entry of this.snapshot()) this.deliver(entry, chunk);
   }

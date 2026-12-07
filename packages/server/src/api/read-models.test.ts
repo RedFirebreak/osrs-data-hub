@@ -403,6 +403,7 @@ describe('apiSnapshot', () => {
       online: false,
       world: 319,
       specialWorld: false,
+      worldTypes: ['MEMBERS'],
       // Presence timed out: the stale in-game state isn't served (D-94).
       gameState: null,
       lastSeen: new Date(t0 + 10 * MIN).toISOString(),
@@ -443,6 +444,7 @@ describe('apiSnapshot', () => {
         'type',
         'typeLabel',
         'world',
+        'worldTypes',
       ].sort(),
     );
     // Iron Mira shares no live location with the owner: activity only.

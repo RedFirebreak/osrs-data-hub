@@ -34,6 +34,7 @@ import {
   wirePresence,
   wireSection,
   wireSkills,
+  wireBank,
   wireSlayer,
   wireStatus,
   wireVitals,
@@ -157,7 +158,7 @@ async function previousNames(db: Db, { account }: AccountWithAccess) {
  * day (D-50).
  */
 async function* stateFields(db: Db, entry: AccountWithAccess, now: Date): AsyncGenerator<Field> {
-  const { presence, vitals, slayer, status, skills, location, equipment, inventory } =
+  const { presence, vitals, slayer, status, skills, location, equipment, inventory, bank } =
     await loadAccountSections(db, entry.account.id, entry.access.categories, now);
   if (presence) yield ['presence', wireSection(presence, wirePresence)];
   if (vitals) yield ['vitals', wireSection(vitals, wireVitals)];
@@ -167,6 +168,7 @@ async function* stateFields(db: Db, entry: AccountWithAccess, now: Date): AsyncG
   if (location) yield ['location', wireSection(location, wireLocation)];
   if (equipment) yield ['equipment', wireSection(equipment, wireItems)];
   if (inventory) yield ['inventory', wireSection(inventory, wireItems)];
+  if (bank) yield ['bank', wireSection(bank, wireBank)];
 }
 
 /** The histories, each gated by its category (handoff §10) and streamed in batches. */

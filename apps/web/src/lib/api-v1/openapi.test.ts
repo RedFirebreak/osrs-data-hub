@@ -84,6 +84,16 @@ describe('the OpenAPI document', () => {
         continue;
       }
       const op = item.get;
+      if (p === '/events/stream') {
+        // Server-Sent Events, not JSON (D-145).
+        const ok = (op.responses as Json)['200'] as Json;
+        expect((ok.content as Json)['text/event-stream'], p).toBeTruthy();
+        expect(op.security, p).toEqual([{ bearerAuth: [] }]);
+        for (const status of ['401', '404', '429', '503']) {
+          expect((op.responses as Json)[status], `${p} ${status}`).toBeTruthy();
+        }
+        continue;
+      }
       const ok = (op.responses as Json)['200'] as Json;
       const schema = ((ok.content as Json)['application/json'] as Json).schema as Json;
       expect(schema, p).toBeTruthy();

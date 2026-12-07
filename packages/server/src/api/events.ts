@@ -267,6 +267,72 @@ export async function apiEvents(
   return { events: toApiEvents(rows, accounts), nextCursor: encodeEventsCursor(next) };
 }
 
+/** What apiEventsLive needs between two reads of one stream (D-145). */
+export interface ApiEventsLiveState {
+  /** Every event up to this seq was considered: the settled prefix of the last read. */
+  settled: number;
+  /** Seqs above `settled` that were already sent: committed, but not settled yet. */
+  sent: Set<number>;
+}
+
+/** Most events one read of a stream sends; the rest follow on the next read. */
+export const EVENTS_LIVE_MAX_PER_READ = EVENTS_MAX_LIMIT;
+
+/**
+ * The live read behind GET /events/stream (D-145): every committed event after `state.settled` that
+ * the stream hasn't sent yet, oldest first, without the feed's settle margin. A row that commits
+ * late (a lower seq visible after a higher one, DB-4) is still sent, on the read after it became
+ * visible: only the settled prefix moves `state.settled` on, and the seqs above it that were sent
+ * are remembered in `state.sent`. Mutates `state`. The key's access is resolved on every read
+ * (eventReadableAccounts), so an account that stops being readable sends nothing more; the events
+ * are the feed's (toApiEvents), redaction included.
+ *
+ * `start`: a stream's first read. It sends nothing and only takes note of where "now" is, like
+ * `cursor=now`, with the committed rows above the settled prefix counted as sent.
+ */
+export async function apiEventsLive(
+  db: DbOrTx,
+  principal: ApiPrincipal,
+  state: ApiEventsLiveState,
+  params: Pick<ApiEventsParams, 'types' | 'accountIds' | 'minValue'> = {},
+  now: Date = new Date(),
+  opts: { start?: boolean } = {},
+): Promise<ApiEvent[]> {
+  const { minValue, types } = eventFilters(params);
+  // Also the 404 for an account the key can't read (before a stream starts).
+  const accounts = await eventReadableAccounts(db, principal, params.accountIds);
+  const settled = await settledSeqAfter(db, state.settled, now);
+  if (opts.start) {
+    const tail = await db.select({ seq: events.seq }).from(events).where(gt(events.seq, settled));
+    state.settled = settled;
+    state.sent = new Set(tail.map((r) => r.seq));
+    return [];
+  }
+  const rows =
+    accounts.size === 0
+      ? []
+      : await db
+          .select(EVENT_ROW_COLUMNS)
+          .from(events)
+          .where(
+            and(
+              inArray(events.accountId, [...accounts.keys()]),
+              gt(events.seq, state.settled),
+              types.length > 0 ? inArray(events.type, types) : undefined,
+              minValue === null ? undefined : gte(events.valueGp, minValue),
+            ),
+          )
+          .orderBy(asc(events.seq))
+          .limit(EVENTS_LIVE_MAX_PER_READ + state.sent.size);
+  const fresh = rows.filter((r) => !state.sent.has(r.seq)).slice(0, EVENTS_LIVE_MAX_PER_READ);
+  for (const row of fresh) state.sent.add(row.seq);
+  // A cut-off read must not move past what it didn't send.
+  const cut = fresh.length === EVENTS_LIVE_MAX_PER_READ ? (fresh.at(-1)?.seq ?? settled) : settled;
+  state.settled = Math.max(state.settled, Math.min(settled, cut));
+  for (const seq of state.sent) if (seq <= state.settled) state.sent.delete(seq);
+  return toApiEvents(fresh, accounts);
+}
+
 function parseCursor(cursor: string | undefined): number | null {
   if (cursor === undefined || cursor === 'now') return null;
   const seq = decodeEventsCursor(cursor);
