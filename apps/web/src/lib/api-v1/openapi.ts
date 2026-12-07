@@ -331,6 +331,38 @@ export const OPERATIONS: readonly OperationSpec[] = [
 /** The public operation serving this document (no key, no rate limit). */
 const OPENAPI_PATH = '/openapi.json';
 const MCP_PATH = '/mcp';
+const EVENTS_STREAM_PATH = '/events/stream';
+
+/** GET /events/stream (D-145): Server-Sent Events, so it is written by hand like /mcp. */
+function eventsStreamOperation(): Json {
+  return {
+    operationId: 'getEventsStream',
+    tags: ['Events'],
+    summary: 'Events as they are stored (Server-Sent Events)',
+    description: [
+      'The `/events` feed pushed as Server-Sent Events as soon as each event is stored: no settle margin and no polling, so a loot drop or a death arrives within about a second. Same key, `events` access, redaction and event object as `/events`; `types`, `accounts` and `min_value` filter as there.',
+      '',
+      'Messages: `event` (`data` = one event, exactly as one entry of `/events`’ `data`), `unauthorized` (`{}`: the key was revoked, expired or its creator left; the stream ends, don’t reconnect with that key), and a `: ping` comment every 15 s, on which the key is checked again.',
+      '',
+      `Only events stored after the stream opened: no replay, no \`Last-Event-ID\`. To miss nothing across reconnects and hub restarts, follow the \`/events\` cursor as well and drop duplicates by \`id\`. Reconnect with a growing, jittered delay. At most ${S.EVENTS_STREAM_MAX_PER_KEY} open streams per key; opening one is one request against the key’s rate limit.`,
+    ].join('\n'),
+    security: [{ bearerAuth: [] }],
+    parameters: parameters(S.EventsStreamQuery, 'query'),
+    responses: {
+      '200': {
+        description:
+          'The stream (`text/event-stream`), open until the client or the hub closes it.',
+        headers: RATE_HEADERS,
+        content: { 'text/event-stream': { schema: { type: 'string' } } },
+      },
+      '400': { $ref: '#/components/responses/BadRequest' },
+      '401': { $ref: '#/components/responses/Unauthorized' },
+      '404': { $ref: '#/components/responses/NotFound' },
+      '429': { $ref: '#/components/responses/TooManyRequests' },
+      '503': { $ref: '#/components/responses/Unavailable' },
+    },
+  };
+}
 const REGIONS_PATH = '/regions.json';
 
 /**
@@ -542,7 +574,7 @@ function operation(op: OperationSpec): Json {
   };
 }
 
-const DESCRIPTION = `Read-only JSON API of this hub: OSRS account data sent by the HA Exporter RuneLite plugin, for Home Assistant, a Discord bot, a live map or your own scripts. Pull only: poll \`/snapshot\` and the \`/events\` cursor feed; there are no webhooks.
+const DESCRIPTION = `Read-only JSON API of this hub: OSRS account data sent by the HA Exporter RuneLite plugin, for Home Assistant, a Discord bot, a live map or your own scripts. Pull only: poll \`/snapshot\` and the \`/events\` cursor feed, or keep \`/events/stream\` open for events within a second; there are no webhooks.
 
 ## Authentication
 Create a key on the hub's **API keys** page and send it on every request:
@@ -571,7 +603,7 @@ Anything outside the key's reach answers **404 \`not_found\`** with exactly the 
 A live location older than 2 minutes has \`stale: true\`: the player may be elsewhere now.
 
 ## The events cursor
-\`/events\` is a cursor feed: start with \`cursor=now\` (or without a cursor for the newest events), then always pass the previous \`meta.next_cursor\`. Cursors are opaque strings and only move forward. The feed serves events stored at least ${SECONDS(API_EVENTS_SETTLE_MS)} s ago, so a cursor never skips one that is still being committed: expect an event 10–15 s after it happened.
+\`/events\` is a cursor feed: start with \`cursor=now\` (or without a cursor for the newest events), then always pass the previous \`meta.next_cursor\`. Cursors are opaque strings and only move forward. The feed serves events stored at least ${SECONDS(API_EVENTS_SETTLE_MS)} s ago, so a cursor never skips one that is still being committed: expect an event 10–15 s after it happened. For events within a second, keep \`/events/stream\` open as well and dedupe by \`id\`.
 
 With \`from\`/\`to\`, \`/events\` reads a time range instead: the events that occurred in it, newest first, a page at a time until \`meta.next_cursor\` is null.
 
@@ -636,6 +668,7 @@ export function buildOpenApiDocument(): Json {
     },
   };
   paths[MCP_PATH] = { post: mcpOperation() };
+  paths[EVENTS_STREAM_PATH] = { get: eventsStreamOperation() };
 
   const integer = { type: 'integer', minimum: 0 };
   return {

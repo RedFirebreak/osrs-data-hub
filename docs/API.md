@@ -104,6 +104,7 @@ For the guild's own services (its live map, a shared bot) an admin creates a **s
 |---|---|---|
 | Per key, all endpoints | 120 requests per sliding minute for a user key; 600 for a service key, or the limit its admin set (`/me` reports it) | `429 rate_limited` + `Retry-After` |
 | Per key, `/snapshot` | 1 request per second | `429` + `Retry-After: 1` |
+| Per key, `/events/stream` | 3 open streams per key (opening one counts as one request) | `429 rate_limited` + `Retry-After: 30` |
 | Failed authentications per client IP | 30 per minute | every request from that IP gets `429` until the window passes |
 
 Every authenticated response carries these headers:
@@ -393,6 +394,47 @@ event's `data` is the plugin's event object, passed through unchanged (its shape
               "data":{"type":"NPC","npcId":3162,"totalValue":35237280,"items":[{"id":11828,"name":"Armadyl chestplate","gePrice":35236970,…},…],…}},
       "title":"Loot","line":"Alpha Main received Armadyl chestplate (35.2M) from Kree'arra"}],
      "meta":{"generated_at":"…","count":1,"next_cursor":"djE6MQ"}}
+
+### GET /events/stream?types=&accounts=&min_value=
+
+The same events as the cursor feed, pushed as Server-Sent Events as soon as the hub has stored them
+(D-145): no settle margin and no poll interval, so a loot drop or a death arrives within about a
+second. The client opens the stream with its key, so the hub never needs to reach it. Same key, same
+`events` access, same redaction and the same event object as `/events`. `types`, `accounts` and
+`min_value` work as there; `item`, `npc`, `cursor`, `limit`, `from` and `to` are not taken.
+
+    GET /api/v1/events/stream?types=loot,death
+    Authorization: Bearer ohub_…
+    Accept: text/event-stream
+
+    retry: 5000
+    : connected
+
+    : ping
+
+    event: event
+    data: {"id":"01a0ed84-…","type":"loot","account":{"id":"oC8RsqiTuyak","name":"Alpha Main"},…}
+
+    event: unauthorized
+    data: {}
+
+- An `event` message's `data` is one event, exactly as one entry of `/events`' `data`.
+- Only events stored after the stream opened: there is no replay and no `Last-Event-ID`. A client that
+  must not miss an event (while it reconnects, or while the hub restarts) follows the cursor feed as
+  well and drops duplicates by `id` (or by the plugin's `data.eventId`). An event can arrive on the
+  stream before the cursor feed serves it, never only on the stream.
+- A comment line (`: ping`) every 15 s. Each one also checks the key again: a key that was
+  revoked, expired or whose creator left gets `event: unauthorized` and the stream ends. Don't
+  reconnect with that key. Sharing changes apply to the next event without reconnecting.
+- At most 3 open streams per key; the next is `429 rate_limited` with `Retry-After: 30`. Errors before
+  the stream starts are the usual JSON errors (401, 404 for an account the key can't read, 422).
+- The stream ends when the hub restarts. Reconnect with a growing, jittered delay (for example 1 s
+  doubling to 60 s, plus up to a few seconds at random) so that many clients don't all return in the
+  same second, and treat a 404 on this path as a hub from before the stream: poll `/events` only.
+- Keep the read timeout above the heartbeat (30 s or more), and turn off response buffering in a
+  proxy in front of the hub (the hub sends `X-Accel-Buffering: no`).
+- Each open stream holds no database connection: the hub listens once per process and each stream
+  runs one small query when events were stored.
 
 ### GET /accounts/{id}/sessions?from=&to=
 
@@ -792,7 +834,8 @@ Other rules:
 - The cursor always moves forward, also past events your filters leave out. Cursors are opaque strings;
   don't parse them.
 - The feed only serves events stored at least 10 s ago, so it can never skip an event whose write is
-  still being committed (D-73). Expect an event 10–15 s after the hub received it.
+  still being committed (D-73). Expect an event 10–15 s after the hub received it. For events within
+  a second, keep [`/events/stream`](#get-eventsstreamtypesaccountsmin_value) open as well.
 - `occurred_at` is when it happened in game, as the plugin stamped it, clamped to the 15 minutes up to
   `received_at` (D-17). `received_at` is when the hub got it.
 
@@ -839,9 +882,10 @@ Other rules:
     `since`, and turns each account back into the plugin's payload shape for the same sensors as a
     paired client (online, world, HP, prayer, skills, location, gear, inventory, active prayers,
     slayer, status);
-  - follows `/events?cursor=` (starting at `cursor=now`, keeping the cursor across restarts) and fires
-    each event's `data`, the plugin's own event, as an HA event; the plugin's `eventId` dedupes an
-    event that a directly paired client also sent;
+  - keeps `/events/stream` open for events within a second, and follows `/events?cursor=` as well
+    (starting at `cursor=now`, keeping the cursor across restarts) for what the stream missed; it fires
+    each event's `data`, the plugin's own event, as an HA event, and the plugin's `eventId` dedupes an
+    event that came both ways or that a directly paired client also sent;
   - reads `/me` to show the key's name and categories, and refuses a key without `activity`;
   - with a service key, matches a hub account to a directly paired one on `account_hash`, else on the
     name.

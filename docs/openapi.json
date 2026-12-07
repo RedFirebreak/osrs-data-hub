@@ -4,7 +4,7 @@
     "title": "osrs-data-hub API",
     "version": "1",
     "summary": "The public, read-only API of osrs-data-hub.",
-    "description": "Read-only JSON API of this hub: OSRS account data sent by the HA Exporter RuneLite plugin, for Home Assistant, a Discord bot, a live map or your own scripts. Pull only: poll `/snapshot` and the `/events` cursor feed; there are no webhooks.\n\n## Authentication\nCreate a key on the hub's **API keys** page and send it on every request:\n\n    Authorization: Bearer ohub_<prefix>_<secret>\n\nA key is shown once. It reads only the categories chosen for it (stats, events, activity, live location, location history, equipment, inventory), only its account scope (every account its creator can see, or an explicit list), and only what its creator may see **right now**: the owners' sharing settings are evaluated on every request. A missing, malformed, unknown, revoked or expired key, or one whose creator left the guild, gets the same `401 unauthorized`. Cookies are never read.\n\n**Service keys** (Admin → Integrations) are for the guild's own integrations, such as its live map. A service key belongs to no user: it reads what the guild audience sees, i.e. the accounts and categories whose sharing audience is *guild* (never *private* or *selected*), it survives every offboarding, and it has its own rate limit (600 requests per minute unless the admin set another). Only service keys see `account_hash`, and they may name 50 accounts per bulk request instead of 10. Only they can ask `/members/{discord_id}` whether a Discord account is a member of the hub and an admin; for a user key that endpoint doesn't exist (404). `/me` tells the kinds apart (`key.kind`, `user` null).\n\n## Owner identity\nAccounts carry `owner` (`{ name, discord_id }`): the account's owner as the hub's guild page shows them to every member, or null when the account has no active owner. Contributors are never exposed.\n\n## Conventions\n- Success: `{ \"data\": …, \"meta\": { \"generated_at\": …, … } }`. Lists carry `meta.count`.\n- Errors: `{ \"error\": { \"code\": \"…\", \"message\": \"…\" } }`, plus `details` (field errors) on a 400.\n- Every key the hub defines is snake_case. Keys that are data (skill names such as `Attack`, equipment slots, item and account names) and an event's `data` object are passed through as they are.\n- Timestamps are ISO-8601 UTC; ids are opaque public ids (strings).\n- Query lists are comma-separated (`skills=attack,defence`); dates are ISO-8601 date-times with `Z` or an offset; unknown query parameters are ignored.\n- v1 only changes additively: new fields and endpoints may appear, so ignore keys you don't know.\n\n## Not found versus not shared\nAnything outside the key's reach answers **404 `not_found`** with exactly the body of an id that doesn't exist: an unknown account, one outside the key's scope, and one whose category the key can't read all look alike, so the API never reveals what exists. On `/accounts/{id}` and `/snapshot`, a section of a category the key can't read on that account is **omitted**; a section the key may read but the player's plugin never sent is `{ \"shared\": false, \"updated_at\": null }` (`/accounts/{id}`) or `null` (`/snapshot`). The plugin is the first privacy layer: the hub stores only what arrives.\n\n## Staleness\nA live location older than 2 minutes has `stale: true`: the player may be elsewhere now.\n\n## The events cursor\n`/events` is a cursor feed: start with `cursor=now` (or without a cursor for the newest events), then always pass the previous `meta.next_cursor`. Cursors are opaque strings and only move forward. The feed serves events stored at least 10 s ago, so a cursor never skips one that is still being committed: expect an event 10–15 s after it happened.\n\nWith `from`/`to`, `/events` reads a time range instead: the events that occurred in it, newest first, a page at a time until `meta.next_cursor` is null.\n\n## Rate limits\nPer key: 120 requests per sliding 60 s for a user key (a service key: 600, or the limit its admin set; `/me` reports it), and 1 request per 1 s on `/snapshot` for every key. Every authenticated response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (seconds until the window frees a request: a delta, not a timestamp). Over a limit: `429 rate_limited` with an integer `Retry-After` in seconds. Failed authentications are limited to 30 per 60 s per client IP; past that, every request from that IP gets 429 until the window passes.\n\n## CORS\nEvery response, errors included, has `Access-Control-Allow-Origin: *` and exposes `ETag`, `Retry-After` and the `X-RateLimit-*` headers, so browser apps can call the API directly. No credentials: send the key in the Authorization header.\n\n## Caching\nResponses are `Cache-Control: no-store`, except `/snapshot` (`private, no-cache` with a weak ETag; `If-None-Match` → 304) and this document (`public, max-age=300`).\n\n## Errors\n400 `invalid_request` (a malformed parameter; `details` names it), 401 `unauthorized`, 404 `not_found`, 429 `rate_limited` (+ `Retry-After`), 503 `unavailable` (the hub is busy or its database is unreachable; retry after `Retry-After`), 500 `internal_error`."
+    "description": "Read-only JSON API of this hub: OSRS account data sent by the HA Exporter RuneLite plugin, for Home Assistant, a Discord bot, a live map or your own scripts. Pull only: poll `/snapshot` and the `/events` cursor feed, or keep `/events/stream` open for events within a second; there are no webhooks.\n\n## Authentication\nCreate a key on the hub's **API keys** page and send it on every request:\n\n    Authorization: Bearer ohub_<prefix>_<secret>\n\nA key is shown once. It reads only the categories chosen for it (stats, events, activity, live location, location history, equipment, inventory), only its account scope (every account its creator can see, or an explicit list), and only what its creator may see **right now**: the owners' sharing settings are evaluated on every request. A missing, malformed, unknown, revoked or expired key, or one whose creator left the guild, gets the same `401 unauthorized`. Cookies are never read.\n\n**Service keys** (Admin → Integrations) are for the guild's own integrations, such as its live map. A service key belongs to no user: it reads what the guild audience sees, i.e. the accounts and categories whose sharing audience is *guild* (never *private* or *selected*), it survives every offboarding, and it has its own rate limit (600 requests per minute unless the admin set another). Only service keys see `account_hash`, and they may name 50 accounts per bulk request instead of 10. Only they can ask `/members/{discord_id}` whether a Discord account is a member of the hub and an admin; for a user key that endpoint doesn't exist (404). `/me` tells the kinds apart (`key.kind`, `user` null).\n\n## Owner identity\nAccounts carry `owner` (`{ name, discord_id }`): the account's owner as the hub's guild page shows them to every member, or null when the account has no active owner. Contributors are never exposed.\n\n## Conventions\n- Success: `{ \"data\": …, \"meta\": { \"generated_at\": …, … } }`. Lists carry `meta.count`.\n- Errors: `{ \"error\": { \"code\": \"…\", \"message\": \"…\" } }`, plus `details` (field errors) on a 400.\n- Every key the hub defines is snake_case. Keys that are data (skill names such as `Attack`, equipment slots, item and account names) and an event's `data` object are passed through as they are.\n- Timestamps are ISO-8601 UTC; ids are opaque public ids (strings).\n- Query lists are comma-separated (`skills=attack,defence`); dates are ISO-8601 date-times with `Z` or an offset; unknown query parameters are ignored.\n- v1 only changes additively: new fields and endpoints may appear, so ignore keys you don't know.\n\n## Not found versus not shared\nAnything outside the key's reach answers **404 `not_found`** with exactly the body of an id that doesn't exist: an unknown account, one outside the key's scope, and one whose category the key can't read all look alike, so the API never reveals what exists. On `/accounts/{id}` and `/snapshot`, a section of a category the key can't read on that account is **omitted**; a section the key may read but the player's plugin never sent is `{ \"shared\": false, \"updated_at\": null }` (`/accounts/{id}`) or `null` (`/snapshot`). The plugin is the first privacy layer: the hub stores only what arrives.\n\n## Staleness\nA live location older than 2 minutes has `stale: true`: the player may be elsewhere now.\n\n## The events cursor\n`/events` is a cursor feed: start with `cursor=now` (or without a cursor for the newest events), then always pass the previous `meta.next_cursor`. Cursors are opaque strings and only move forward. The feed serves events stored at least 10 s ago, so a cursor never skips one that is still being committed: expect an event 10–15 s after it happened. For events within a second, keep `/events/stream` open as well and dedupe by `id`.\n\nWith `from`/`to`, `/events` reads a time range instead: the events that occurred in it, newest first, a page at a time until `meta.next_cursor` is null.\n\n## Rate limits\nPer key: 120 requests per sliding 60 s for a user key (a service key: 600, or the limit its admin set; `/me` reports it), and 1 request per 1 s on `/snapshot` for every key. Every authenticated response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (seconds until the window frees a request: a delta, not a timestamp). Over a limit: `429 rate_limited` with an integer `Retry-After` in seconds. Failed authentications are limited to 30 per 60 s per client IP; past that, every request from that IP gets 429 until the window passes.\n\n## CORS\nEvery response, errors included, has `Access-Control-Allow-Origin: *` and exposes `ETag`, `Retry-After` and the `X-RateLimit-*` headers, so browser apps can call the API directly. No credentials: send the key in the Authorization header.\n\n## Caching\nResponses are `Cache-Control: no-store`, except `/snapshot` (`private, no-cache` with a weak ETag; `If-None-Match` → 304) and this document (`public, max-age=300`).\n\n## Errors\n400 `invalid_request` (a malformed parameter; `details` names it), 401 `unauthorized`, 404 `not_found`, 429 `rate_limited` (+ `Retry-After`), 503 `unavailable` (the hub is busy or its database is unreachable; retry after `Retry-After`), 500 `internal_error`."
   },
   "servers": [
     {
@@ -2212,6 +2212,90 @@
           },
           "413": {
             "description": "The body is larger than 64 KiB."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/events/stream": {
+      "get": {
+        "operationId": "getEventsStream",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Events as they are stored (Server-Sent Events)",
+        "description": "The `/events` feed pushed as Server-Sent Events as soon as each event is stored: no settle margin and no polling, so a loot drop or a death arrives within about a second. Same key, `events` access, redaction and event object as `/events`; `types`, `accounts` and `min_value` filter as there.\n\nMessages: `event` (`data` = one event, exactly as one entry of `/events`’ `data`), `unauthorized` (`{}`: the key was revoked, expired or its creator left; the stream ends, don’t reconnect with that key), and a `: ping` comment every 15 s, on which the key is checked again.\n\nOnly events stored after the stream opened: no replay, no `Last-Event-ID`. To miss nothing across reconnects and hub restarts, follow the `/events` cursor as well and drop duplicates by `id`. Reconnect with a growing, jittered delay. At most 3 open streams per key; opening one is one request against the key’s rate limit.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated event types: loot, pk_loot, death, level_up, collection_log, superior_spawn, achievement_diary, combat_task, slayer_task_assigned, slayer_task_complete, or an unknown plugin type as sent. Default: every type.",
+            "example": "loot,level_up"
+          },
+          {
+            "name": "accounts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated account ids (at most 100); each must be one whose `events` the key may read, else 404. Default: every such account."
+          },
+          {
+            "name": "min_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,16}$"
+            },
+            "description": "Only events with `value_gp` ≥ this (events without a value are left out)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream (`text/event-stream`), open until the client or the hub closes it.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"

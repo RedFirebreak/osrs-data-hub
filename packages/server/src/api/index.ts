@@ -47,13 +47,16 @@ export {
   EVENTS_MAX_LIMIT,
   EVENT_SEARCH_MAX_LENGTH,
   EVENT_SEARCH_MIN_LENGTH,
+  EVENTS_LIVE_MAX_PER_READ,
   apiEvents,
   apiEventsInRange,
+  apiEventsLive,
   decodeEventsCursor,
   decodeEventsRangeCursor,
   encodeEventsCursor,
   encodeEventsRangeCursor,
   type ApiEvent,
+  type ApiEventsLiveState,
 } from './events';
 export {
   HISTORY_DEFAULT_DAYS,

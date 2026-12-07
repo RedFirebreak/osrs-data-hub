@@ -260,6 +260,12 @@ export const EventsQuery = z.object({
   to: to.meta({ description: 'End of the range (ISO-8601 date-time). Default: now.' }),
 });
 
+/** Open `/events/stream` streams per key in one process (D-145). */
+export const EVENTS_STREAM_MAX_PER_KEY = 3;
+
+/** GET /events/stream (D-145): the feed's filters; no cursor, limit or range. */
+export const EventsStreamQuery = EventsQuery.pick({ types: true, accounts: true, min_value: true });
+
 /** GET /accounts/{id}/sessions, /equipment-history, /wealth. */
 export const HistoryQuery = z.object(rangeShape(HISTORY_DEFAULT_DAYS));
 
