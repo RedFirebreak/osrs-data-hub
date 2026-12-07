@@ -833,12 +833,23 @@ Other rules:
 
 ## Known consumers
 
-- **Home Assistant** ("hub mode" in ha-osrs-data):
-  - poll `/snapshot` every 2–10 s with `If-None-Match` for sensors (online, world, HP, prayer, skills,
-    location);
-  - follow `/events?cursor=` to fire HA events.
-  - Suggested key: `stats`, `events`, `activity` (+ `location_live` for coordinates).
-  - This replaces pairing every RuneLite client with Home Assistant.
+- **Home Assistant** ("hub mode" in [ha-osrs-data](https://github.com/RedFirebreak/ha-osrs-data),
+  its `hub.py`):
+  - polls `/snapshot` every 10 s by default (5–300, the user's choice) with `If-None-Match`, without
+    `since`, and turns each account back into the plugin's payload shape for the same sensors as a
+    paired client (online, world, HP, prayer, skills, location, gear, inventory, active prayers,
+    slayer, status);
+  - follows `/events?cursor=` (starting at `cursor=now`, keeping the cursor across restarts) and fires
+    each event's `data`, the plugin's own event, as an HA event; the plugin's `eventId` dedupes an
+    event that a directly paired client also sent;
+  - reads `/me` to show the key's name and categories, and refuses a key without `activity`;
+  - with a service key, matches a hub account to a directly paired one on `account_hash`, else on the
+    name.
+  - Suggested key: `activity` (required), `stats`, `events` (+ `location_live`, `equipment`,
+    `inventory`). About 13 requests a minute at the default interval.
+  - This replaces pairing every RuneLite client with Home Assistant, and needs nothing to reach Home
+    Assistant from outside. The bank value isn't in `/snapshot`, so its sensor only fills from a
+    paired client.
 - **Discord bot:**
   - `/events?cursor=` for the drop feed (e.g. `types=loot,collection_log,pk_loot&min_value=1000000`);
   - `/leaderboards/gains?period=day|week|month`, `/leaderboards/kills?period=week` (with `hiscores`);
