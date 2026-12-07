@@ -3615,6 +3615,56 @@
                 ]
               }
             ]
+          },
+          "bank": {
+            "description": "`inventory`: the bank’s value as the plugin last read it (plugin 1.6.3 and later, D-146). `updated_at` is the reading’s time, cut to the UTC day without `activity`. `{ \"shared\": false, \"updated_at\": null }` when the player’s plugin never sent it; the key omitted when the key can’t read the category on this account.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "shared": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the hub last received this section."
+                  },
+                  "value": {
+                    "type": "integer",
+                    "description": "The bank’s GE value in gp when the plugin last read it."
+                  },
+                  "read_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the plugin read it: the bank is read while it is open, so this can be days old."
+                  }
+                },
+                "required": [
+                  "shared",
+                  "updated_at",
+                  "value",
+                  "read_at"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "shared": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "updated_at": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "shared",
+                  "updated_at"
+                ]
+              }
+            ]
           }
         },
         "required": [
@@ -3701,6 +3751,20 @@
           "special_world": {
             "description": "`activity`. Omitted without it.",
             "type": "boolean"
+          },
+          "world_types": {
+            "description": "`activity`: the last world’s types as the plugin sent them (MEMBERS, PVP, SEASONAL, …); null when never sent. Omitted without it.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "game_state": {
             "description": "`activity`: last game state as sent (LOGGED_IN, LOGIN_SCREEN, HOPPING, …); null once an in-game state timed out. Omitted without it.",
@@ -4022,6 +4086,32 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Items"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bank": {
+            "description": "`inventory`: the bank’s value as the plugin last read it (D-146); null when never sent, omitted without the category.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "description": "The bank’s GE value in gp when the plugin last read it."
+                  },
+                  "read_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the plugin read it: the bank is read while it is open, so this can be days old."
+                  }
+                },
+                "required": [
+                  "value",
+                  "read_at"
+                ]
               },
               {
                 "type": "null"

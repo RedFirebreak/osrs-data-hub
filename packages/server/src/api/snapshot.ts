@@ -19,11 +19,13 @@ import { accountIdentity, loadApiAccounts, loadApiOwners } from './access';
 import type { ApiPrincipal } from './key-auth';
 import { assertDate } from './params';
 import {
+  bankOf,
   itemsOf,
   loadLatestRows,
   skillsOf,
   slayerOf,
   statusOf,
+  type ApiBank,
   type ApiEquipment,
   type ApiInventory,
   type ApiLocation,
@@ -63,6 +65,8 @@ export interface ApiSnapshotAccount extends ApiAccountIdentity {
   world?: number | null;
   /** `activity`: the last known world is a special one. */
   specialWorld?: boolean;
+  /** `activity`: the last world's types as the plugin sent them (MEMBERS, PVP, …); null when never sent (D-146). */
+  worldTypes?: string[] | null;
   /**
    * `activity`: the last game state as sent (LOGGED_IN, LOGIN_SCREEN, HOPPING, …), as on
    * /accounts/{id}, except null once an in-game state timed out (online went false without the
@@ -97,6 +101,8 @@ export interface ApiSnapshotAccount extends ApiAccountIdentity {
   equipment?: ApiEquipment | null;
   /** `inventory`. */
   inventory?: ApiInventory | null;
+  /** `inventory`: the bank's value as the plugin last read it (D-146); null when never sent. */
+  bank?: ApiBank | null;
 }
 
 export interface ApiSnapshot {
@@ -175,6 +181,7 @@ function snapshotAccount(
     out.online = presence?.online ?? false;
     out.world = presence?.world ?? null;
     out.specialWorld = presence?.specialWorld ?? false;
+    out.worldTypes = row?.worldTypes ?? null;
     // An in-game state with online false means presence timed out: the state is stale (D-94).
     const gameState = presence?.gameState ?? null;
     out.gameState =
@@ -202,7 +209,10 @@ function snapshotAccount(
   }
   if (can('stats')) out.skills = row ? skillsOf(row) : null;
   if (can('equipment')) out.equipment = row ? itemsOf(row.equipment, row.equipmentUpdatedAt) : null;
-  if (can('inventory')) out.inventory = row ? itemsOf(row.inventory, row.inventoryUpdatedAt) : null;
+  if (can('inventory')) {
+    out.inventory = row ? itemsOf(row.inventory, row.inventoryUpdatedAt) : null;
+    out.bank = row ? bankOf(row) : null;
+  }
   return out;
 }
 

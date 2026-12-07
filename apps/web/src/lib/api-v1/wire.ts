@@ -14,6 +14,7 @@
  * that distinction: they copy a field only when the read model has it.
  */
 import {
+  wireBank,
   wireEventFields,
   wireItem,
   wireItems,
@@ -104,6 +105,7 @@ type _SharedMappersMatchSchemas = [
   Assert<Same<Built<typeof wirePresence>, SectionOf<'presence'>>>,
   Assert<Same<Built<typeof wireVitals>, SectionOf<'vitals'>>>,
   Assert<Same<Built<typeof wireSlayer>, SectionOf<'slayer'>>>,
+  Assert<Same<Built<typeof wireBank>, SectionOf<'bank'>>>,
   Assert<Same<Built<typeof wireStatus>, SectionOf<'status'>>>,
   Assert<Same<Built<typeof wireLocation>, SectionOf<'location'>>>,
   Assert<Same<Built<typeof wireItems>, SectionOf<'equipment'>>>,
@@ -175,6 +177,7 @@ export function wireAccountDetail(d: ApiAccountDetail): WireAccountDetail {
   if (d.location) out.location = wireSection(d.location, wireLocation);
   if (d.equipment) out.equipment = wireSection(d.equipment, wireItems);
   if (d.inventory) out.inventory = wireSection(d.inventory, wireItems);
+  if (d.bank) out.bank = wireSection(d.bank, wireBank);
   return out;
 }
 
@@ -191,6 +194,7 @@ export function wireSnapshotAccount(a: ApiSnapshotAccount): WireSnapshotAccount 
   if (a.online !== undefined) out.online = a.online;
   if (a.world !== undefined) out.world = a.world;
   if (a.specialWorld !== undefined) out.special_world = a.specialWorld;
+  if (a.worldTypes !== undefined) out.world_types = a.worldTypes;
   if (a.gameState !== undefined) out.game_state = a.gameState;
   if (a.lastSeen !== undefined) out.last_seen = a.lastSeen;
   if (a.hp !== undefined) out.hp = a.hp;
@@ -205,6 +209,7 @@ export function wireSnapshotAccount(a: ApiSnapshotAccount): WireSnapshotAccount 
   if (a.skills !== undefined) out.skills = a.skills && wireSkills(a.skills);
   if (a.equipment !== undefined) out.equipment = a.equipment && wireItems(a.equipment);
   if (a.inventory !== undefined) out.inventory = a.inventory && wireItems(a.inventory);
+  if (a.bank !== undefined) out.bank = a.bank && wireBank(a.bank);
   return out;
 }
 

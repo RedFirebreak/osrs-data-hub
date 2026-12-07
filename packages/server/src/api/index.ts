@@ -164,6 +164,7 @@ export {
   type ApiSnapshotAccount,
 } from './snapshot';
 export type {
+  ApiBank,
   ApiEquipment,
   ApiInventory,
   ApiLocation,

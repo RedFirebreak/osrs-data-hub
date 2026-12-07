@@ -93,7 +93,10 @@ describe('GET /api/v1/snapshot', () => {
       location: null,
       inventory: null,
       equipment: null,
+      bank: null,
     });
+    // snapshot-normal sends no bank and no world types: readable, never sent.
+    expect(main?.bank).toBeNull();
   });
 
   it('omits the fields of categories the key or the viewer lacks', async () => {
@@ -111,6 +114,7 @@ describe('GET /api/v1/snapshot', () => {
     expect(main?.categories).toEqual(['stats', 'events', 'activity', 'hiscores']);
     expect(main).not.toHaveProperty('location');
     expect(main).not.toHaveProperty('inventory');
+    expect(main).not.toHaveProperty('bank');
     expect(main).toHaveProperty('online', true);
 
     const map = expectShape(SnapshotResponse, await (await snapshot(mapKey)).json());
@@ -132,6 +136,7 @@ describe('GET /api/v1/snapshot', () => {
         'status',
         'special_world',
         'spellbook',
+        'world_types',
         'type',
         'type_label',
         'world',
@@ -196,6 +201,22 @@ describe('GET /api/v1/snapshot', () => {
     );
     expect(none.data).toEqual([]);
     expect(none.meta.count).toBe(0);
+  });
+
+  it('serves the bank value (`inventory`) and the world types (`activity`), D-146', async () => {
+    const body = fixture('snapshot-bank', { hash: world.main.hash, name: world.main.name });
+    const attack = body.player?.stats?.skills.Attack;
+    if (attack) attack.xp += 2 * ATTACK_GAIN;
+    const readAt = Date.now() - 60_000;
+    (body.player as Record<string, unknown>).bank = { value: 2_847_193_650, readAt };
+    await ingest(world.device.token, body);
+    const snap = expectShape(SnapshotResponse, await (await snapshot(ownerKey)).json());
+    const main = snap.data.find((a) => a.id === world.main.id);
+    expect(main?.bank).toEqual({ value: 2_847_193_650, read_at: new Date(readAt).toISOString() });
+    expect(main?.world_types).toEqual(['MEMBERS']);
+    // The live map's key reads no `inventory`: no bank.
+    const map = expectShape(SnapshotResponse, await (await snapshot(mapKey)).json());
+    expect(map.data.find((a) => a.id === world.main.id)).not.toHaveProperty('bank');
   });
 
   it('400 for a malformed since', async () => {

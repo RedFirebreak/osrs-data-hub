@@ -58,6 +58,22 @@ export interface ApiVitals {
 export type ApiSlayer = SlayerState;
 
 /**
+ * The bank's GE value as the plugin last read it (`player.bank`, D-124), and the plugin's time of
+ * that reading: the bank is only read while open, so `readAt` can be days old. `inventory`, like
+ * the wealth it counts in (D-125, D-146).
+ */
+export interface ApiBank {
+  value: number;
+  readAt: string;
+}
+
+/** The bank reading, or null when the plugin never sent one. */
+export function bankOf(row: Pick<LatestRow, 'bankValue' | 'bankValueAt'>): ApiBank | null {
+  if (row.bankValue === null || row.bankValueAt === null) return null;
+  return { value: row.bankValue, readAt: row.bankValueAt.toISOString() };
+}
+
+/**
  * The slayer state of a latest_state row, or null when never sent (or unreadable). A Konar task's
  * location only for a reader with a location category, as an event's location (redactEventData).
  */
@@ -202,6 +218,8 @@ export interface ApiStateSections {
   equipment?: ApiSection<ApiEquipment>;
   /** `inventory`. */
   inventory?: ApiSection<ApiInventory>;
+  /** `inventory` (D-146); `updatedAt` = when the plugin read the bank. */
+  bank?: ApiSection<ApiBank>;
 }
 
 /**
@@ -266,6 +284,8 @@ export function accountSections(
   if (can('inventory')) {
     const at = row?.inventoryUpdatedAt ?? null;
     out.inventory = section(stamp(at), row ? itemsOf(row.inventory, at) : null);
+    const bank = row ? bankOf(row) : null;
+    out.bank = section(stamp(row?.bankValueAt ?? null), bank);
   }
   return out;
 }

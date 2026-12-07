@@ -205,7 +205,7 @@ One account's current state, section by section:
 | `skills` | `stats` |
 | `location` | `location_live` |
 | `equipment` | `equipment` |
-| `inventory` | `inventory` |
+| `inventory`, `bank` | `inventory` |
 
 Each section sent by the plugin carries `shared: true` and `updated_at`.
 
@@ -248,6 +248,12 @@ and no wilderness level; run energy and special attack keep their last value.
 `equipment` and `inventory` hold `items` and `value` (Σ `ge_price × quantity`). An item is
 `{id, name, quantity, ge_price, ha_price, equipment_slot, inventory_slot}`, one entry per occupied slot
 (five sharks are five entries). `equipment_slot` (`HEAD`, `WEAPON`, …) is set on equipment items.
+`bank` (`inventory`, plugin 1.6.3 and later, D-146) is the bank's GE value as the plugin last read it:
+`{value, read_at}`. The plugin reads the bank only while it is open, so `read_at` (also the section's
+`updated_at`) can be days old; the same value counts in `/wealth`.
+
+    "bank":{"shared":true,"updated_at":"2026-12-06T18:02:11.000Z","value":2847193650,"read_at":"2026-12-06T18:02:11.000Z"}
+
 `inventory_slot` is the inventory slot, 0–27, left to right and then top to bottom (row = slot / 4,
 column = slot % 4), from plugin 1.5.1 on; it is `null` on equipment and in inventories sent by an
 older plugin, whose items are in the order the plugin sent them (D-86).
@@ -264,7 +270,8 @@ per key.
 Each account has `id`, `name`, `type`, `type_label`, `owner` and `categories` (and `account_hash` for a
 service key). The other fields depend on the key's categories on that account:
 
-- `activity`: `online`, `world`, `special_world`, `game_state`, `last_seen`, `hp`, `prayer`,
+- `activity`: `online`, `world`, `special_world`, `world_types` (the last world's types as the plugin
+  sent them, such as `MEMBERS`, `PVP`, `SEASONAL`; `null` until sent; D-146), `game_state`, `last_seen`, `hp`, `prayer`,
   `spellbook`, `active_prayers` (RuneLite `Prayer` names in prayer book order, such as
   `PROTECT_FROM_MELEE`, `PIETY`, `RP_TRINITAS`; `[]` when none is on or the account is offline, `null`
   until the plugin first sent them; D-119), `slayer` (`{task, points, streaks}` as in `/accounts/{id}`,
@@ -273,7 +280,8 @@ service key). The other fields depend on the key's categories on that account:
 - `location_live`: `location` (with `stale` and `updated_at`);
 - `stats`: `skills`;
 - `equipment`: `equipment`;
-- `inventory`: `inventory`.
+- `inventory`: `inventory` and `bank` (`{value, read_at}` as in `/accounts/{id}`, `null` until the
+  plugin first sent a bank value; D-146).
 
 A field is omitted without its category, and `null` when readable but never sent. `game_state` is the
 last game state the plugin sent (`LOGGED_IN`, `LOGIN_SCREEN`, `HOPPING`, …), the same value as
@@ -880,8 +888,8 @@ Other rules:
   its `hub.py`):
   - polls `/snapshot` every 10 s by default (5–300, the user's choice) with `If-None-Match`, without
     `since`, and turns each account back into the plugin's payload shape for the same sensors as a
-    paired client (online, world, HP, prayer, skills, location, gear, inventory, active prayers,
-    slayer, status);
+    paired client (online, world and its types, HP, prayer, skills, location, gear, inventory, bank
+    value, active prayers, slayer, status);
   - keeps `/events/stream` open for events within a second, and follows `/events?cursor=` as well
     (starting at `cursor=now`, keeping the cursor across restarts) for what the stream missed; it fires
     each event's `data`, the plugin's own event, as an HA event, and the plugin's `eventId` dedupes an
@@ -892,8 +900,7 @@ Other rules:
   - Suggested key: `activity` (required), `stats`, `events` (+ `location_live`, `equipment`,
     `inventory`). About 13 requests a minute at the default interval.
   - This replaces pairing every RuneLite client with Home Assistant, and needs nothing to reach Home
-    Assistant from outside. The bank value isn't in `/snapshot`, so its sensor only fills from a
-    paired client.
+    Assistant from outside.
 - **Discord bot:**
   - `/events?cursor=` for the drop feed (e.g. `types=loot,collection_log,pk_loot&min_value=1000000`);
   - `/leaderboards/gains?period=day|week|month`, `/leaderboards/kills?period=week` (with `hiscores`);

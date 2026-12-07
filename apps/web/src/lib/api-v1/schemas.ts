@@ -546,6 +546,15 @@ const slayerShape = {
 };
 const Slayer = z.object(slayerShape);
 
+const bankShape = {
+  value: int.meta({ description: 'The bank’s GE value in gp when the plugin last read it.' }),
+  read_at: timestamp.meta({
+    description:
+      'When the plugin read it: the bank is read while it is open, so this can be days old.',
+  }),
+};
+const Bank = z.object(bankShape);
+
 const percentOf = (what: string) =>
   int
     .min(0)
@@ -724,6 +733,10 @@ export const AccountDetail = z.object({
   location: section(locationShape, '`location_live`.'),
   equipment: section(itemsShape, '`equipment`: worn items.'),
   inventory: section(itemsShape, '`inventory`.'),
+  bank: section(
+    bankShape,
+    '`inventory`: the bank’s value as the plugin last read it (plugin 1.6.3 and later, D-146). `updated_at` is the reading’s time, cut to the UTC day without `activity`.',
+  ),
 });
 
 // GET /snapshot
@@ -742,6 +755,15 @@ export const SnapshotAccount = z.object({
   online: z.boolean().optional().meta(inActivity('in game now')),
   world: int.nullable().optional().meta(inActivity('last known world')),
   special_world: z.boolean().optional().meta(inActivity()),
+  world_types: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .meta(
+      inActivity(
+        'the last world’s types as the plugin sent them (MEMBERS, PVP, SEASONAL, …); null when never sent',
+      ),
+    ),
   game_state: presenceShape.game_state
     .optional()
     .meta(
@@ -777,6 +799,10 @@ export const SnapshotAccount = z.object({
   inventory: Items.nullable()
     .optional()
     .meta({ description: '`inventory`: null when never sent, omitted without the category.' }),
+  bank: Bank.nullable().optional().meta({
+    description:
+      '`inventory`: the bank’s value as the plugin last read it (D-146); null when never sent, omitted without the category.',
+  }),
 });
 const SnapshotData = z.array(SnapshotAccount);
 
