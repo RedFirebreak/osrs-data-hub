@@ -40,7 +40,7 @@
     "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/pg": "^8.23.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "postcss": "^8.5.28",
     "tailwindcss": "4.3.5"
