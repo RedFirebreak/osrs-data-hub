@@ -1,6 +1,6 @@
 # Gotchas
 
-94 traps, grouped into five files, found while building osrs-data-hub. Each is written up
+95 traps, grouped into five files, found while building osrs-data-hub. Each is written up
 once under a stable ID and referenced by ID from everywhere else, so there is exactly one place to edit
 when something changes. Package-agnostic: things that are true of the shared layer (the HA Exporter
 plugin protocol, Next.js, Better Auth, Drizzle, Postgres/TimescaleDB, pg-boss, the Discord API, and the
@@ -22,7 +22,7 @@ defeats the point of them being separate.
 
 | File | Covers | Entries |
 |---|---|---|
-| [auth.md](auth.md) | `AUTH`, `DISCORD` — Better Auth 1.7 (Discord provider, Drizzle adapter, hooks, sessions, endpoints) and the Discord HTTP API (OAuth, guild member lookups) | 18 |
+| [auth.md](auth.md) | `AUTH`, `DISCORD` — Better Auth 1.7 (Discord provider, Drizzle adapter, hooks, sessions, endpoints) and the Discord HTTP API (OAuth, guild member lookups) | 19 |
 | [database.md](database.md) | `DB`, `TSDB` — Postgres behaviour, drizzle-orm 0.45 and drizzle-kit 0.31 (queries, errors, the migrator), and TimescaleDB 2.30 (hypertables, compression, continuous aggregates, policies, the Docker image) | 28 |
 | [nextjs.md](nextjs.md) | `NEXT` — Next.js 16 (route handlers, server actions, RSC, proxy.ts, instrumentation, basePath, standalone output, the dev and build CLI) | 17 |
 | [plugin.md](plugin.md) | `PLUGIN` — the HA Exporter v1.5 wire protocol as seen from the hub (payload shapes, Gson serialization, the OkHttp transport, status handling, the retry queue, the pairing panel) | 14 |
@@ -70,6 +70,7 @@ belong to no project).
 | [AUTH-15](auth.md#auth-15) | Auth | Every Better Auth route (`/api/auth/ok`, sign-in, `get-session`) answers 500 with an empty body and nothing in the log, while the rest of the hub works. |
 | [AUTH-16](auth.md#auth-16) | Auth | Google Safe Browsing (Chrome's red "Dangerous site" page) lists the hub's `/api/auth/` addresses, the Discord callback among them, while `/` and `/login` stay fine; or a link to `/api/auth/oauth2/authorize?client_id=…` lands on another site without showing a hub page. |
 | [AUTH-17](auth.md#auth-17) | Auth | Discord's "Authorize" screen flashes past and the browser is back on the site before the user pressed anything; it looks as if the button was pressed for them. |
+| [AUTH-18](auth.md#auth-18) | Auth | Google Safe Browsing lists the hub as "Deceptive pages" again weeks after a review passed, with no sample URLs; Chrome's red page appears on the Discord callback (`/api/auth/callback/discord`), while `/` and `/login` load clean. |
 | [DISCORD-1](auth.md#discord-1) | Auth | Re-verification marks every member, or a large share of them, as having left the guild in a single run. |
 | **[database.md](database.md)** | | |
 | [DB-1](database.md#db-1) | Database | An insert fails with `22P02 invalid input syntax for type json` or `unsupported Unicode escape sequence` (`\u0000 cannot be converted to text`), or a lookup by a URL path segment containing `%00` fails with `22021 invalid byte sequence for encoding "UTF8": 0x00`. |

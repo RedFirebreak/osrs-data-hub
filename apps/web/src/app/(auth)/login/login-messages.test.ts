@@ -33,12 +33,24 @@ describe('loginErrorMessage', () => {
   });
 
   it('shows other codes generically, and never echoes anything that is not a plain code', () => {
-    expect(loginErrorMessage('state_mismatch', 'G')?.message).toContain(
-      'Sign-in failed (state_mismatch)',
+    expect(loginErrorMessage('oauth_provider_not_found', 'G')?.message).toContain(
+      'Sign-in failed (oauth_provider_not_found)',
     );
     const injected = loginErrorMessage('<script>alert(1)</script> call +1 555', 'G');
     expect(injected?.message).toContain('Sign-in failed (unknown_error)');
     expect(injected?.message).not.toContain('script');
+  });
+});
+
+describe('an expired callback link (AUTH-18)', () => {
+  it('is a quiet note, not a failed sign-in', () => {
+    for (const code of ['state_not_found', 'STATE_MISMATCH', 'invalid_code', 'no_code']) {
+      const message = loginErrorMessage(code, 'G');
+      expect(message?.expired).toBe(true);
+      expect(message?.title).toBe('This sign-in link has expired');
+      expect(message?.message).not.toContain('failed');
+    }
+    expect(loginErrorMessage('missing_role', 'G')?.expired).toBeUndefined();
   });
 });
 
