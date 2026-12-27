@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // Monorepo root so standalone tracing includes the workspace packages (Next sets turbopack.root to
   // the same value).
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
+  // The recap's images are drawn with the hub's own font, read from disk (components/recap/render.ts).
+  outputFileTracingIncludes: {
+    '/api/app/accounts/*/recap/*': [
+      './node_modules/geist/dist/fonts/geist-sans/Geist-{Regular,SemiBold,Black}.ttf',
+    ],
+  },
   typedRoutes: true,
   // `next dev` writes AGENTS.md/CLAUDE.md into the app when it detects an AI agent; opt out.
   agentRules: false,

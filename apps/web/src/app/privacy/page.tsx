@@ -250,6 +250,11 @@ export default async function PrivacyPage() {
               </TableBody>
             </Table>
           </div>
+          <p>
+            The yearly recap (&quot;Your 2026&quot; and so on) is made only for the players of an
+            account. It becomes public when one of them posts a card: the cards are images, there is
+            no public page, and they never show a location.
+          </p>
           <p className="text-muted-foreground">
             Where a death or a superior spawn happened is hidden from anyone who may not see the
             account&apos;s location. Admins of {guild} see that every account exists (also accounts

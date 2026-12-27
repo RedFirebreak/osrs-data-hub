@@ -21,6 +21,8 @@ Next.js 16 (route handlers, server actions, RSC, proxy.ts, instrumentation, base
 | [NEXT-15](#next-15) | `pnpm dev` or a tsx script in a workspace package ignores the repo-root `.env` (`DATABASE_URL is not set`), and starting Next as `node --env-file=… next dev` exits at once with code 9: `--env-file-if-exists= is not allowed in NODE_OPTIONS`. |
 | [NEXT-16](#next-16) | A streamed download logs an error such as `export: failed while streaming` with `TypeError: Invalid state: Controller is already closed` whenever the client cancels it halfway (a closed tab, an aborted `fetch`). |
 | [NEXT-17](#next-17) | A setting read as `process.env.NEXT_PUBLIC_*` keeps the value it had when the image was built: changing it in `.env` or the pod's environment and restarting has no effect in client components (it is `undefined` when the build had none). |
+| [NEXT-18](#next-18) | An `<img>` in a `next/og` `ImageResponse` is blank although its URL or data URI is fine, or small pixel art comes out blurred although the style says `imageRendering: 'pixelated'`. |
+| [NEXT-19](#next-19) | Rendering a `next/og` image sends a request to `fonts.googleapis.com` (or hangs on it without internet) although the route passes its own fonts. |
 
 ### NEXT-1
 **Changing `basePath` or an `APP_URL` path prefix at runtime has no effect: the app still answers on the prefix it was built with and 404s on the new one.**
@@ -225,3 +227,23 @@ prop or through a context provider, as `OSRS_ICONS_URL` does (apps/web `app/(app
 that way.
 
 *Source: `SOURCE` (next 16.3.7 dist/build/define-env.js:51-53, dist/lib/static-env.js:42-56); `DOCS` (next/dist/docs 01-app/02-guides/environment-variables.md:158-166, "frozen with the value evaluated at build time")*
+
+### NEXT-18
+**An `<img>` in a `next/og` `ImageResponse` is blank although its URL or data URI is fine, or small pixel art comes out blurred although the style says `imageRendering: 'pixelated'`.**
+`ImageResponse` lays the page out with satori and rasterizes the SVG with resvg, which draws PNG and JPEG
+but not WebP: the space is kept, nothing is drawn, and nothing is logged. satori also passes no
+`image-rendering` on, so an enlarged picture is always smoothed. Fix: turn the picture into a PNG at its
+final size first, `sharp(bytes).resize({ kernel: 'nearest' }).png()`, by a whole factor, and hand it over
+as a data URI (apps/web `components/recap/render.ts`).
+
+*Source: `OBSERVED` (apps/web, Next 16.5.3 on Node 22.24, 2026-12-27: a WebP icon from the icon CDN left an empty space, the same icon as PNG was drawn, smoothed with and without `imageRendering`)*
+
+### NEXT-19
+**Rendering a `next/og` image sends a request to `fonts.googleapis.com` (or hangs on it without internet) although the route passes its own fonts.**
+For every character the given fonts have no glyph for, `ImageResponse` loads a font from Google Fonts with
+those characters in the URL (`text=`), and an emoji from a CDN. A page that draws names or other user text
+thereby sends pieces of it to a third party. There is no option to switch it off. Fix: remove the
+characters the font can't draw before they reach the element (`printableText`, apps/web
+`components/recap/render.ts`; its route test fails on any request that isn't to the icon CDN).
+
+*Source: `SOURCE` (next 16.5.3 dist/compiled/@vercel/og/index.node.js, `loadGoogleFont` and the dynamic asset loader)*
