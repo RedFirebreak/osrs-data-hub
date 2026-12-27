@@ -70,15 +70,21 @@ describe('login page', () => {
     expect(html).not.toContain('role="alert"');
   });
 
-  it('says who the page is for, where the sign-in happens and that no game login is asked', async () => {
+  it('says what the hub is, who it is for and where the sign-in happens', async () => {
     const text = textOf(await render());
-    expect(text).toContain('For members of Iron Lads only.');
+    expect(text).toContain('The guild hub of Iron Lads .');
+    expect(text).toContain('Members of Iron Lads');
     expect(text).toContain("If you're not in that server, you can't sign in here.");
     expect(text).toContain('You sign in at discord.com.');
     expect(text).toContain('never your email or messages');
-    expect(text).toContain('The hub never asks for your RuneScape or Jagex login.');
-    expect(text).toContain('Sharing game data is opt-in only:');
-    expect(text).toContain('HA Exporter plugin in RuneLite');
+    expect(text).toContain('Opt-in sharing');
+    expect(text).toContain('How it works');
+  });
+
+  it('names no game company next to the sign-in (AUTH-18)', async () => {
+    const html = await render();
+    expect(html).not.toMatch(/Jagex|RuneScape/);
+    expect(generateMetadata().description).not.toMatch(/Jagex|RuneScape/);
   });
 
   it('names the stand-in instead of discord.com when local development uses one (D-101)', async () => {
@@ -96,10 +102,9 @@ describe('login page', () => {
 
   it('describes itself to search engines and link previews the same way', () => {
     const { title, description } = generateMetadata();
-    expect(title).toBe('Sign in · Test Hub');
-    expect(description).toContain('members of Iron Lads');
-    expect(description).toContain('Discord');
-    expect(description).toContain('never asks for a RuneScape or Jagex login');
+    expect(title).toBe('Iron Lads · Test Hub');
+    expect(description).toContain('The guild hub of Iron Lads');
+    expect(description).toContain('sign in with Discord');
   });
 
   it('sends an active user Home', async () => {
@@ -111,6 +116,14 @@ describe('login page', () => {
   it('treats a user in grace as signed out (no redirect loop with requireUser)', async () => {
     await signIn({ status: 'grace' });
     expect(await render()).toContain('Sign in with Discord');
+  });
+
+  it('calls a callback link opened without its sign-in expired, quietly (AUTH-18)', async () => {
+    const html = await render({ error: 'state_not_found' });
+    expect(html).toContain('This sign-in link has expired');
+    expect(html).toContain('role="status"');
+    expect(html).not.toContain('role="alert"');
+    expect(html).not.toContain('Sign-in failed');
   });
 
   it('explains a refused sign-in and never echoes raw text', async () => {

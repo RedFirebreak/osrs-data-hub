@@ -8,7 +8,25 @@
 export interface LoginErrorMessage {
   title: string;
   message: string;
+  /**
+   * Nothing went wrong that the visitor did: a callback link opened without the sign-in that
+   * started it (used twice, expired, copied, or fetched by a crawler or a link scanner). Shown as a
+   * quiet note, never as a red "Sign-in failed" alert over a sign-in button: that is the whole of what
+   * Google's scanner sees when it checks a callback link, and "your sign-in failed, sign in again"
+   * is a phishing page's shape (AUTH-18).
+   */
+  expired?: boolean;
 }
+
+/** Better Auth's codes for a callback without the state of a sign-in begun in this browser. */
+const EXPIRED_LINK_CODES = new Set([
+  'state_not_found',
+  'state_mismatch',
+  'please_restart_the_process',
+  'invalid_code',
+  'no_code',
+  'invalid_callback_request',
+]);
 
 /** The error code, lower-cased; null when absent or not a plain identifier. */
 export function normalizeErrorCode(raw: unknown): string | null {
@@ -30,6 +48,13 @@ export function loginErrorMessage(
 ): LoginErrorMessage | null {
   if (raw === undefined || raw === null || raw === '') return null;
   const code = normalizeErrorCode(raw);
+  if (code && EXPIRED_LINK_CODES.has(code)) {
+    return {
+      title: 'This sign-in link has expired',
+      message: 'It was used already or is too old. Nothing happened with your account.',
+      expired: true,
+    };
+  }
   switch (code) {
     case 'not_guild_member':
       return {

@@ -24,6 +24,7 @@ Better Auth paths are relative to the installed packages: `better-auth/dist`, `@
 | [AUTH-15](#auth-15) | Every Better Auth route (`/api/auth/ok`, sign-in, `get-session`) answers 500 with an empty body and nothing in the log, while the rest of the hub works. |
 | [AUTH-16](#auth-16) | Google Safe Browsing (Chrome's red "Dangerous site" page) lists the hub's `/api/auth/` addresses, the Discord callback among them, while `/` and `/login` stay fine; or a link to `/api/auth/oauth2/authorize?client_id=…` lands on another site without showing a hub page. |
 | [AUTH-17](#auth-17) | Discord's "Authorize" screen flashes past and the browser is back on the site before the user pressed anything; it looks as if the button was pressed for them. |
+| [AUTH-18](#auth-18) | Google Safe Browsing lists the hub as "Deceptive pages" again weeks after a review passed, with no sample URLs; Chrome's red page appears on the Discord callback (`/api/auth/callback/discord`), while `/` and `/login` load clean. |
 | [DISCORD-1](#discord-1) | Re-verification marks every member, or a large share of them, as having left the guild in a single run. |
 
 ### AUTH-1
@@ -213,6 +214,7 @@ with `error` in its query (a 3xx `Location`, or the `{redirect:true,url}` JSON a
 `/login?error=<code>` (apps/web `lib/auth-redirects.ts`, used by `app/api/auth/[...all]/route.ts`). A
 code still goes to the client after consent, and Deny on the consent page still answers
 `access_denied` (that route calls the handler itself). Then ask Google for a review in Search Console.
+This was not the whole cause of the hub's listing: it came back after the fix, see AUTH-18.
 
 *Source: `SOURCE` (oauth-provider 1.7.17 authorize-*.mjs `authorizeEndpoint`, `redirectWithPromptNoneError`); `OBSERVED` (in tests, `mcp-oauth.test.ts`, and the transparency report listing scapekeeper.com as partly deceptive while the hub's own pages answer clean, 2026-11-12)*
 
@@ -226,6 +228,26 @@ also what consent-phishing pages do, and members can't see who is asking for wha
 sign-in, one click.
 
 *Source: `SOURCE` (@better-auth/core 1.7.17 discord provider); `OBSERVED` (newdutchies hub, `/api/auth/sign-in/social` answering `prompt=none`, 2026-11-12)*
+
+### AUTH-18
+**Google Safe Browsing lists the hub as "Deceptive pages" again weeks after a review passed, with no sample URLs; Chrome's red page appears on the Discord callback (`/api/auth/callback/discord`), while `/` and `/login` load clean.**
+Not settled: Google names nothing, and every review passes, so a person at Google finds nothing
+wrong and an automated classifier lists it again (scapekeeper.com: flagged before 8 Oct 2026, 16 Nov
+and 27 Dec, the last after AUTH-16 and AUTH-17 were fixed and deployed, and the first before the
+OAuth provider existed). What is known: a listing on a path prefix under `/api/` fits (Chrome checks
+`/`, `/api/`, `/api/auth/` … of every address in a redirect chain, and only the callback is red); the
+"Dangerous" chip later on other pages is Chrome remembering the click-through for that tab. What
+Google's scanner gets from a callback link it checks (sent from browsers with Enhanced Safe Browsing)
+is our sign-in page with a red "Sign-in failed" alert, since the link has no sign-in state: a lone
+"Sign in with Discord" card on a domain named after the game, that even named RuneScape and Jagex
+logins to reassure. That is a Discord-account phishing page's shape, the most common scam in the
+game's community. Changed in response, as a best guess: `/login` is a front page that says what the
+hub is beside the sign-in, names no game company, and answers an expired callback link
+(`state_not_found`, `state_mismatch`, `invalid_code`, …) with a quiet note, not a failed sign-in
+(apps/web `app/(auth)/login/`). If it is listed again after that, record it here: renaming the
+callback path to dodge the listing would be evading it, not a fix.
+
+*Source: `OBSERVED` (Search Console messages and Chrome on newdutchies.scapekeeper.com, 2026-10-08, 2026-11-16, 2026-12-27; prompt=consent and the closed redirects confirmed live 2026-12-27)*
 
 ### DISCORD-1
 **Re-verification marks every member, or a large share of them, as having left the guild in a single run.**
