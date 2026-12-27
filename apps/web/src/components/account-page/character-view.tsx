@@ -17,7 +17,16 @@
  * Live: presence follows the LiveProvider (AccountPresence), new events are prepended to the
  * timeline, and the server-rendered numbers refresh every minute (AutoRefresh).
  */
-import { DAY_MS, formatGp, formatNumber, itemsValue, mapLinkHref, relativeTime } from '@hub/core';
+import {
+  DAY_MS,
+  formatGp,
+  formatNumber,
+  isRecapSeason,
+  itemsValue,
+  mapLinkHref,
+  recapYear,
+  relativeTime,
+} from '@hub/core';
 import type { Viewer } from '@hub/core';
 import { getDb } from '@hub/db';
 import {
@@ -27,7 +36,7 @@ import {
   getUserSettings,
   type AccountPage,
 } from '@hub/server';
-import { SlidersHorizontalIcon } from 'lucide-react';
+import { CalendarRangeIcon, SlidersHorizontalIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense, cache } from 'react';
@@ -56,7 +65,7 @@ import { AutoRefresh } from '@/components/shell/auto-refresh';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { loadOwnAccounts } from '@/lib/own-accounts';
-import { sharingHref } from '@/lib/routes';
+import { recapHref, sharingHref } from '@/lib/routes';
 import { requireUser } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
@@ -107,6 +116,11 @@ export async function CharacterView({ publicId }: CharacterViewProps) {
     page.account.relation === 'contributor' ||
     page.account.canManage;
 
+  // The year recap (D-147) is for whoever plays the character, and only talked about around New Year.
+  const showRecap =
+    (page.account.relation === 'owner' || page.account.relation === 'contributor') &&
+    isRecapSeason(renderedAt, timezone);
+
   const main = [
     skillsSection(ctx),
     playtimeSection(ctx),
@@ -133,6 +147,14 @@ export async function CharacterView({ publicId }: CharacterViewProps) {
         action={
           canChangeSharing || (isOwn && own.length > 1) ? (
             <div className="flex flex-wrap items-center gap-2">
+              {showRecap && (
+                <Button asChild className="pressable rounded-full">
+                  <Link href={recapHref(publicId)}>
+                    <CalendarRangeIcon aria-hidden data-icon="inline-start" />
+                    Your {recapYear(renderedAt, timezone)}
+                  </Link>
+                </Button>
+              )}
               {canChangeSharing && (
                 <Button asChild variant="outline" className="pressable rounded-full">
                   <Link href={sharingHref(publicId)}>

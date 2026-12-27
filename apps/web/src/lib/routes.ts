@@ -8,6 +8,7 @@
  *   /progress/<id>/bosses/<activity>    one boss ("Zulrah")
  *   /progress/<id>/deep-dive            the detailed charts and their filters (D-106)
  *   /accounts/<id>/collection-log       the collection log (D-118)
+ *   /recap/<id>                         the year recap, for whoever plays it (D-147)
  *   /guild/collection-log?q=            the guild board and the lookup
  *   /settings?account=<id>#sharing      a character's sharing settings (D-122)
  */
@@ -66,4 +67,14 @@ export function collectionLogHref(publicId: string): Route {
 /** The guild's collection log, with `?q=` the lookup "who has X". */
 export function guildCollectionLogHref(query?: string): Route {
   return withSearch('/guild/collection-log', query ? `q=${part(query)}` : '');
+}
+
+/** A character's year recap (D-147). */
+export function recapHref(publicId: string): Route {
+  return `/recap/${part(publicId)}` as Route;
+}
+
+/** One card of it as an image. */
+export function recapCardSrc(publicId: string, card: string, year: number): string {
+  return `/api/app/accounts/${part(publicId)}/recap/${part(card)}?year=${year}`;
 }

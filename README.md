@@ -9,7 +9,8 @@ the guild.
 - **Aggregates** per OSRS account: current state, 10+ years of XP history, events (loot, levels,
   deaths, collection log, diaries, combat tasks), play sessions, gear, wealth and a location trail.
 - **Shows** it: a page per character, progress charts per skill and boss, a guild page, a
-  collection log per character and for the guild ("who has X"), and live event toasts.
+  collection log per character and for the guild ("who has X"), live event toasts, and a year recap as
+  images to share.
 - **Shares** it: per-account, per-category permissions, and a pull-only REST API with scoped keys for
   Home Assistant, a Discord bot or a live map ([docs/API.md](docs/API.md)).
 

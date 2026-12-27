@@ -13,6 +13,7 @@ export * from './map-link';
 export * from './names';
 export * from './prayers';
 export * from './regions';
+export * from './recap';
 export * from './presence';
 export * from './ratelimit';
 export * from './sharing';
