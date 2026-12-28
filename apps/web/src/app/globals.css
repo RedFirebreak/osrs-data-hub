@@ -87,6 +87,16 @@
   --skill: var(--skill-dark);
 }
 
+/* The year recap's bars and stripes growing up from their foot (D-148). */
+@theme {
+  --animate-recap-rise: recap-rise 500ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  @keyframes recap-rise {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}
+
 /* Anything that can be pressed answers on pointer-down, not on release: a small dip that springs
    back. Colours keep their own short fade. */
 @utility pressable {

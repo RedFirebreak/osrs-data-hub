@@ -120,3 +120,41 @@ export async function updateUserSettings(
     .returning();
   return fromRow(row);
 }
+
+/** What a user did with a year's recap: the popup on Home offered it, or it was played (D-148). */
+export const RECAP_STEPS = ['offered', 'played'] as const;
+export type RecapStep = (typeof RECAP_STEPS)[number];
+
+export interface RecapSeen {
+  offered: boolean;
+  played: boolean;
+}
+
+/** Whether `year`'s recap was offered to this user and played by them. */
+export async function getRecapSeen(db: DbOrTx, userId: string, year: number): Promise<RecapSeen> {
+  const [row] = await db
+    .select({ offered: userSettings.recapOfferedYear, played: userSettings.recapPlayedYear })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId));
+  return { offered: (row?.offered ?? 0) >= year, played: (row?.played ?? 0) >= year };
+}
+
+/** Remembers a step for `year`; an earlier year never replaces a later one. */
+export async function markRecapSeen(
+  db: DbOrTx,
+  userId: string,
+  step: RecapStep,
+  year: number,
+): Promise<void> {
+  const set =
+    step === 'offered'
+      ? { recapOfferedYear: sql`greatest(${userSettings.recapOfferedYear}, ${year}::smallint)` }
+      : { recapPlayedYear: sql`greatest(${userSettings.recapPlayedYear}, ${year}::smallint)` };
+  await db
+    .insert(userSettings)
+    .values({
+      userId,
+      ...(step === 'offered' ? { recapOfferedYear: year } : { recapPlayedYear: year }),
+    })
+    .onConflictDoUpdate({ target: userSettings.userId, set });
+}

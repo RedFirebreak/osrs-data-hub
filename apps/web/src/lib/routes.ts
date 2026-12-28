@@ -69,9 +69,9 @@ export function guildCollectionLogHref(query?: string): Route {
   return withSearch('/guild/collection-log', query ? `q=${part(query)}` : '');
 }
 
-/** A character's year recap (D-147). */
-export function recapHref(publicId: string): Route {
-  return `/recap/${part(publicId)}` as Route;
+/** A character's year recap (D-147); `play` starts its presentation (D-148). */
+export function recapHref(publicId: string, opts: { play?: boolean } = {}): Route {
+  return withSearch(`/recap/${part(publicId)}`, opts.play ? 'play=1' : '');
 }
 
 /** One card of it as an image. */

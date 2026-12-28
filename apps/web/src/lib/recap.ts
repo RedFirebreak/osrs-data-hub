@@ -17,6 +17,11 @@ export const RECAP_CARD_LABELS: Readonly<Record<RecapCard, string>> = {
 /** Not picked for sharing until the player ticks it: it says at what hours they are at home. */
 export const UNPICKED_CARDS: ReadonlySet<RecapCard> = new Set<RecapCard>(['time']);
 
+/** The cards without a skill to take their colour from. */
+export const BOSS_COLOR = '#2fb1c4';
+export const DROP_COLOR = '#8c1f3b';
+export const TIME_COLOR = '#dcb840';
+
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1350;
 
