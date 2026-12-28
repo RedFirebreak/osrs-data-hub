@@ -17,6 +17,7 @@ import {
   index,
   integer,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -162,5 +163,9 @@ export const userSettings = pgTable('user_settings', {
   toastMinLootValue: bigint('toast_min_loot_value', { mode: 'number' }).default(0).notNull(),
   toastOwnAccountsOnly: boolean('toast_own_accounts_only').default(false).notNull(),
   timezone: text('timezone').default('UTC').notNull(),
+  /** The last year whose recap was offered in the popup on Home (D-148); null = none yet. */
+  recapOfferedYear: smallint('recap_offered_year'),
+  /** The last year whose recap was played (D-148). */
+  recapPlayedYear: smallint('recap_played_year'),
   updatedAt: tstz('updated_at').defaultNow().notNull(),
 });

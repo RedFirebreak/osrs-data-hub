@@ -9,8 +9,11 @@ import { formatGp, formatNumber } from '@hub/core';
 import type { RecapCard, YearRecap } from '@hub/server';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import {
+  BOSS_COLOR,
   CARD_HEIGHT,
   CARD_WIDTH,
+  DROP_COLOR,
+  TIME_COLOR,
   busiestHour,
   dayMonth,
   hoursMinutes,
@@ -41,10 +44,6 @@ const PAPER = '#ffffff';
 const QUIET = '#b5b5b5';
 const PAD = 84;
 const INNER = CARD_WIDTH - 2 * PAD;
-/** The cards without a skill to take their colour from. */
-const BOSS_COLOR = '#2fb1c4';
-const DROP_COLOR = '#8c1f3b';
-const TIME_COLOR = '#dcb840';
 
 const lead: CSSProperties = { fontSize: 50, fontWeight: 600, lineHeight: 1.16, letterSpacing: -1 };
 const small: CSSProperties = { fontSize: 34, lineHeight: 1.35 };
@@ -269,16 +268,17 @@ function YearCard({ recap, timezone, guild, pictures }: CardProps) {
       `${formatGp(recap.xp)} XP`,
       recap.levels > 0 ? `${plural(recap.levels, 'level')} gained` : 'over all skills',
     ],
+    // What all drops made, with the best of them beside it.
+    recap.drops.count > 0 && [
+      `item:${COINS}`,
+      formatGp(recap.drops.value),
+      `from ${plural(recap.drops.count, 'drop')}`,
+    ],
+    best !== null && [`item:${best.itemId}`, formatGp(best.value), best.item],
     boss && [
       `boss:${boss.boss}`,
       formatNumber(boss.kills),
       `${boss.boss} ${boss.kills === 1 ? 'kill' : 'kills'}`,
-    ],
-    best !== null && [`item:${best.itemId}`, formatGp(best.value), best.item],
-    recap.drops.count > 0 && [
-      `item:${COINS}`,
-      formatNumber(recap.drops.count),
-      `${recap.drops.count === 1 ? 'drop' : 'drops'}, ${formatGp(recap.drops.value)} in all`,
     ],
     recap.collectionLog.count > 0 && [
       `item:${recap.collectionLog.topItemId}`,

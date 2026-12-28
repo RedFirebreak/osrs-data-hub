@@ -4,11 +4,13 @@
  * owner and contributors get the page; to everyone else it is a 404, however much of the character
  * is shared with them. Nothing here is public: what leaves the hub are the images they pick.
  *
+ * The first visit starts with the presentation, which ends on this page (D-148).
+ *
  * The check that answers 404 runs before anything streams (NEXT-14).
  */
 import { getConfig, recapYear } from '@hub/core';
 import { getDb } from '@hub/db';
-import { getUserSettings, getYearRecap, recapCards } from '@hub/server';
+import { getRecapSeen, getUserSettings, getYearRecap, recapCards } from '@hub/server';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -19,6 +21,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Skeleton } from '@/components/ui/skeleton';
 import { loadOwnAccounts } from '@/lib/own-accounts';
 import { RECAP_CARD_LABELS, UNPICKED_CARDS, dayMonth, recapCardText } from '@/lib/recap';
+import { storyScenes } from '@/lib/recap-story';
 import { recapCardSrc, recapHref } from '@/lib/routes';
 import { requireUser } from '@/lib/session';
 
@@ -28,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `Your ${recapYear(new Date(), timezone)} · ${getConfig().hubName}` };
 }
 
-export default async function RecapPage({ params }: PageProps<'/recap/[publicId]'>) {
+export default async function RecapPage({ params, searchParams }: PageProps<'/recap/[publicId]'>) {
   const { publicId } = await params;
   const { user } = await requireUser();
   const own = await loadOwnAccounts();
@@ -38,6 +41,9 @@ export default async function RecapPage({ params }: PageProps<'/recap/[publicId]
   const { timezone } = await getUserSettings(getDb().db, user.id);
   const now = new Date();
   const year = recapYear(now, timezone);
+  // The presentation starts by itself until it was played once (D-148).
+  const play =
+    (await searchParams).play === '1' || !(await getRecapSeen(getDb().db, user.id, year)).played;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -53,7 +59,7 @@ export default async function RecapPage({ params }: PageProps<'/recap/[publicId]
         }
       />
       <Suspense key={publicId} fallback={<RecapSkeleton />}>
-        <RecapContent publicId={publicId} year={year} now={now} timezone={timezone} />
+        <RecapContent publicId={publicId} year={year} now={now} timezone={timezone} play={play} />
       </Suspense>
     </div>
   );
@@ -64,11 +70,13 @@ async function RecapContent({
   year,
   now,
   timezone,
+  play,
 }: {
   publicId: string;
   year: number;
   now: Date;
   timezone: string;
+  play: boolean;
 }) {
   const { viewer } = await requireUser();
   const recap = await getYearRecap(getDb().db, viewer, publicId, { year, now, timezone });
@@ -100,6 +108,8 @@ async function RecapContent({
       name={recap.account.name}
       year={year}
       note={counted.join(' ')}
+      scenes={storyScenes(recap, cards, timezone)}
+      play={play}
       cards={cards.map((card) => ({
         id: card,
         label: RECAP_CARD_LABELS[card],
